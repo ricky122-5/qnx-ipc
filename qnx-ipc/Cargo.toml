@@ -1,0 +1,13 @@
+[package]
+name = "qnx-ipc"
+description = "Safe Rust for QNX 8.0 message passing, pulses, timers and resource managers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["qnx", "ipc", "rtos", "resource-manager", "message-passing"]
+categories = ["os", "embedded", "api-bindings"]
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+libc = "0.2"

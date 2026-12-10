@@ -1,0 +1,12 @@
+[package]
+name = "qnx-ipc-demos"
+description = "Demos for qnx-ipc: latency benchmark, priority inheritance, and a /dev/sensor resource manager"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+qnx-ipc = { path = "../qnx-ipc" }
+bytemuck = { version = "1", features = ["derive"] }
+libc = "0.2"
