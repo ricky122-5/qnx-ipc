@@ -42,4 +42,4 @@ pub use error::{Errno, Result};
 #[cfg(target_os = "qnx")]
 pub use msg::{Channel, ChannelFlags, Connection, MsgInfo, NamedServer, Pending, Pulse, Received, Request};
 #[cfg(target_os = "qnx")]
-pub use resmgr::{Handler, Open, ResourceManager, Stat};
+pub use resmgr::{Handler, Open, PathFlags, ResourceManager, Stat};

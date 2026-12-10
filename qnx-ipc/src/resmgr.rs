@@ -162,6 +162,31 @@ impl<H> OcbTable<H> {
     }
 }
 
+/// How a registered path resolves (`PATHMGR_FLAG_*`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PathFlags(u32);
+
+impl PathFlags {
+    /// Let this process open its own path. By default the process manager
+    /// never resolves a name to the process that registered it, so a server
+    /// that opens its own device gets ENOENT. Tests that serve and open a
+    /// path in one process need this.
+    pub fn allow_self(mut self) -> Self {
+        self.0 |= sys::PATHMGR_FLAG_SELF;
+        self
+    }
+    /// Resolve before other servers registered at the same path.
+    pub fn before(mut self) -> Self {
+        self.0 |= sys::PATHMGR_FLAG_BEFORE;
+        self
+    }
+    /// Resolve after other servers registered at the same path.
+    pub fn after(mut self) -> Self {
+        self.0 |= sys::PATHMGR_FLAG_AFTER;
+        self
+    }
+}
+
 /// Size of the receive buffer: enough for any connect message with a path,
 /// and for small writes and devctls to arrive in one piece.
 const RECV_BUF: usize = 8 * 1024;
@@ -193,10 +218,15 @@ impl<H: Handler> ResourceManager<H> {
     /// Register `path` (such as "/dev/sensor") and serve it with `handler`.
     /// Needs the `PROCMGR_AID_PATHSPACE` ability (root has it).
     pub fn new(path: &str, handler: H) -> Result<Self> {
+        Self::with_path_flags(path, handler, PathFlags::default())
+    }
+
+    /// Like [`new`](Self::new), with options for how the path resolves.
+    pub fn with_path_flags(path: &str, handler: H, flags: PathFlags) -> Result<Self> {
         let channel = Channel::new()?;
         let c = CString::new(path).map_err(|_| Errno::EINVAL)?;
         let pid = unsafe { libc::getpid() };
-        let r = unsafe { sys::pathmgr_link(c.as_ptr(), sys::ND_LOCAL_NODE, pid, channel.id(), 0, sys::_FTYPE_ANY, 0) };
+        let r = unsafe { sys::pathmgr_link(c.as_ptr(), sys::ND_LOCAL_NODE, pid, channel.id(), 0, sys::_FTYPE_ANY, flags.0) };
         if r == -1 {
             return Err(Errno::last());
         }

@@ -140,7 +140,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     let hz: u64 = args.iter().position(|a| a == "--hz").and_then(|i| args.get(i + 1)?.parse().ok()).unwrap_or(1000);
     let prio: i16 = args.iter().position(|a| a == "--prio").and_then(|i| args.get(i + 1)?.parse().ok()).unwrap_or(40);
-    let path = "/dev/sensor";
+    let path = args.iter().position(|a| a == "--path").and_then(|i| args.get(i + 1)).map(String::as_str).unwrap_or("/dev/sensor");
 
     rt::lock_memory().ok();
     // Our own priority only matters until the first message: with priority

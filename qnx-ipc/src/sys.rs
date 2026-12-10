@@ -224,6 +224,7 @@ pub const PATHMGR_FLAG_AFTER: c_uint = 0x0002;
 pub const PATHMGR_FLAG_OPAQUE: c_uint = 0x0004;
 pub const PATHMGR_FLAG_FTYPEONLY: c_uint = 0x0008;
 pub const PATHMGR_FLAG_DIR: c_uint = 0x0100;
+pub const PATHMGR_FLAG_SELF: c_uint = 0x0200;
 
 pub const NAME_FLAG_ATTACH_GLOBAL: c_uint = 0x0002;
 
