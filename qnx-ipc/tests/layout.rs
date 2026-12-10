@@ -82,6 +82,7 @@ fn rust_structs_match_qnx_c_layout() {
     f!("struct _io_lseek", io_lseek, offset);
     s!("struct _io_stat", io_stat);
     s!("struct _msg_info_hdr", msg_info_hdr);
+    s!("struct _io_dup", io_dup);
     s!("struct __stat_t64_2008", stat_t64_2008);
     f!("struct __stat_t64_2008", stat_t64_2008, st_size);
     f!("struct __stat_t64_2008", stat_t64_2008, st_mode);

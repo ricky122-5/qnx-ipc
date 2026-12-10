@@ -101,6 +101,67 @@ struct Ocb<H> {
     ioflag: u32,
 }
 
+/// Open control blocks, keyed by the client connection they arrived on.
+/// `dup()` makes two connections share one OCB (and so one file offset),
+/// which is why entries are reference counted.
+struct OcbTable<H> {
+    by_conn: HashMap<(i32, i32), u64>,
+    slots: HashMap<u64, (Ocb<H>, usize)>,
+    next: u64,
+}
+
+impl<H> OcbTable<H> {
+    fn new() -> Self {
+        OcbTable { by_conn: HashMap::new(), slots: HashMap::new(), next: 1 }
+    }
+    fn len(&self) -> usize {
+        self.slots.len()
+    }
+    fn get_mut(&mut self, key: &(i32, i32)) -> Option<&mut Ocb<H>> {
+        let id = self.by_conn.get(key)?;
+        self.slots.get_mut(id).map(|s| &mut s.0)
+    }
+    /// Attach a new OCB to `key`. Returns the handle it replaced, if that
+    /// was the last reference to it.
+    fn insert(&mut self, key: (i32, i32), ocb: Ocb<H>) -> Option<H> {
+        let old = self.remove(&key);
+        let id = self.next;
+        self.next += 1;
+        self.slots.insert(id, (ocb, 1));
+        self.by_conn.insert(key, id);
+        old
+    }
+    /// Make `to` share the OCB of `from`. Returns any handle `to` dropped.
+    fn share(&mut self, from: &(i32, i32), to: (i32, i32)) -> core::result::Result<Option<H>, Errno> {
+        let id = *self.by_conn.get(from).ok_or(Errno::EBADF)?;
+        if from == &to {
+            return Ok(None);
+        }
+        let old = self.remove(&to);
+        if let Some(slot) = self.slots.get_mut(&id) {
+            slot.1 += 1;
+            self.by_conn.insert(to, id);
+            Ok(old)
+        } else {
+            Err(Errno::EBADF)
+        }
+    }
+    /// Detach `key`. Returns the handle if this was its last reference.
+    fn remove(&mut self, key: &(i32, i32)) -> Option<H> {
+        let id = self.by_conn.remove(key)?;
+        let slot = self.slots.get_mut(&id)?;
+        slot.1 -= 1;
+        if slot.1 == 0 {
+            self.slots.remove(&id).map(|(o, _)| o.handle)
+        } else {
+            None
+        }
+    }
+    fn keys_of_scoid(&self, scoid: i32) -> Vec<(i32, i32)> {
+        self.by_conn.keys().filter(|k| k.0 == scoid).copied().collect()
+    }
+}
+
 /// Size of the receive buffer: enough for any connect message with a path,
 /// and for small writes and devctls to arrive in one piece.
 const RECV_BUF: usize = 8 * 1024;
@@ -109,10 +170,11 @@ pub struct ResourceManager<H: Handler> {
     handler: H,
     channel: Channel,
     path: String,
-    ocbs: HashMap<(i32, i32), Ocb<H::Handle>>,
+    ocbs: OcbTable<H::Handle>,
     max_write: usize,
     scratch: Vec<u8>,
     stats: Counters,
+    trace: bool,
 }
 
 /// Message counters, for observability.
@@ -142,10 +204,11 @@ impl<H: Handler> ResourceManager<H> {
             handler,
             channel,
             path: path.to_string(),
-            ocbs: HashMap::new(),
+            ocbs: OcbTable::new(),
             max_write: 64 * 1024,
             scratch: vec![0; 64 * 1024],
             stats: Counters::default(),
+            trace: std::env::var_os("QNX_IPC_TRACE").is_some(),
         })
     }
 
@@ -208,10 +271,9 @@ impl<H: Handler> ResourceManager<H> {
     }
 
     fn drop_scoid(&mut self, scoid: i32) {
-        let keys: Vec<_> = self.ocbs.keys().filter(|k| k.0 == scoid).copied().collect();
-        for k in keys {
-            if let Some(o) = self.ocbs.remove(&k) {
-                self.handler.close(o.handle);
+        for k in self.ocbs.keys_of_scoid(scoid) {
+            if let Some(h) = self.ocbs.remove(&k) {
+                self.handler.close(h);
             }
         }
     }
@@ -253,6 +315,9 @@ impl<H: Handler> ResourceManager<H> {
             Ok(p) => p,
             Err(e) => return self.reject(req, e),
         };
+        if self.trace {
+            eprintln!("qnx-ipc: {}: connect subtype={} ioflag=0x{:x} path={path:?}", self.path, hdr.subtype, hdr.ioflag);
+        }
         match hdr.subtype {
             sys::_IO_CONNECT_OPEN | sys::_IO_CONNECT_COMBINE | sys::_IO_CONNECT_COMBINE_CLOSE => {}
             _ => return req.fail(Errno::ENOSYS),
@@ -268,7 +333,7 @@ impl<H: Handler> ResourceManager<H> {
         };
         self.stats.opens += 1;
         if let Some(old) = self.ocbs.insert(key, Ocb { handle, offset: 0, ioflag: hdr.ioflag }) {
-            self.handler.close(old.handle);
+            self.handler.close(old);
         }
         if hdr.subtype == sys::_IO_CONNECT_OPEN {
             return req.reply(0, &[]);
@@ -283,8 +348,8 @@ impl<H: Handler> ResourceManager<H> {
             None => Err(Errno::EBADMSG),
         };
         if hdr.subtype == sys::_IO_CONNECT_COMBINE_CLOSE {
-            if let Some(o) = self.ocbs.remove(&key) {
-                self.handler.close(o.handle);
+            if let Some(h) = self.ocbs.remove(&key) {
+                self.handler.close(h);
             }
         }
         self.finish(req, reply)
@@ -311,6 +376,12 @@ impl<H: Handler> ResourceManager<H> {
 
     /// Handle one I/O message found at `off` in `data`.
     fn io(&mut self, ty: u16, data: &[u8], off: usize, key: (i32, i32), req: &Request) -> Result<Reply> {
+        if self.trace {
+            eprintln!("qnx-ipc: {}: io 0x{ty:03x} from scoid={} coid={}", self.path, key.0, key.1);
+        }
+        if ty == sys::_IO_DUP {
+            return self.dup(data, off, key, req);
+        }
         let ocb = self.ocbs.get_mut(&key).ok_or(Errno::EBADF)?;
         match ty {
             sys::_IO_READ | sys::_IO_READ64 => {
@@ -430,14 +501,91 @@ impl<H: Handler> ResourceManager<H> {
                 Ok(Reply::Data(0, 8))
             }
             sys::_IO_CLOSE => {
-                if let Some(o) = self.ocbs.remove(&key) {
-                    self.handler.close(o.handle);
+                if let Some(h) = self.ocbs.remove(&key) {
+                    self.handler.close(h);
                 }
                 Ok(Reply::Status(0))
             }
-            _ => Err(Errno::ENOSYS),
+            _ => {
+                if self.trace {
+                    eprintln!("qnx-ipc: {}: unhandled I/O message 0x{ty:03x}, replying ENOSYS", self.path);
+                }
+                Err(Errno::ENOSYS)
+            }
         }
     }
+}
+
+impl<H: Handler> ResourceManager<H> {
+    /// `_IO_DUP`: a client duplicated a file descriptor (`dup2()`, shell
+    /// redirection, or a child inheriting it on `spawn`). The new connection
+    /// shares the original's OCB.
+    fn dup(&mut self, data: &[u8], off: usize, key: (i32, i32), req: &Request) -> Result<Reply> {
+        let m: sys::io_dup = decode_at(data, off)?;
+        let from = (m.info.scoid, m.info.coid);
+        let allowed = dup_allowed(&m, req.info());
+        if self.trace {
+            eprintln!(
+                "qnx-ipc: {}: dup of pid {} scoid {} coid {} by pid {}: {:?}",
+                self.path, m.info.pid, m.info.scoid, m.info.coid, req.info().pid, allowed
+            );
+        }
+        if allowed.is_none() {
+            return Err(Errno::EBADF);
+        }
+        if let Some(h) = self.ocbs.share(&from, key)? {
+            self.handler.close(h);
+        }
+        Ok(Reply::Status(0))
+    }
+}
+
+/// Why a dup was allowed. The rules are the ones the QNX resource-manager
+/// library applies: without them any client could name another client's
+/// connection in a forged `_IO_DUP` and take over its open file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DupGrant {
+    /// The requester opened the original descriptor itself (`dup2`, shell
+    /// redirection).
+    SameProcess,
+    /// The kernel confirms the original owner registered this transfer
+    /// (`dupfd_register`).
+    Handle,
+    /// The requester holds the `iofunc/dup` ability (root does by default;
+    /// this is how a spawned child inherits its parent's descriptors).
+    Ability,
+}
+
+fn dup_allowed(m: &sys::io_dup, client: &MsgInfo) -> Option<DupGrant> {
+    if m.info.pid == client.pid && m.info.scoid == client.scoid {
+        return Some(DupGrant::SameProcess);
+    }
+    if m.handle != 0 {
+        let mut dstpid: u64 = client.pid as u64;
+        let mut handle = m.handle;
+        let mut srvpid: i32 = 0;
+        let mut info = m.info;
+        // Unlike most *_r calls, this one returns a positive errno.
+        if unsafe { sys::ConnectDupFd_r(sys::_NTO_DUPFD_VERIFY, &mut dstpid, &mut handle, &mut srvpid, &mut info) } == 0 {
+            return Some(DupGrant::Handle);
+        }
+    }
+    if client_has_ability(client.scoid, c"iofunc/dup") {
+        return Some(DupGrant::Ability);
+    }
+    None
+}
+
+/// Does the client on `scoid` hold the named (custom) procmgr ability?
+fn client_has_ability(scoid: i32, name: &core::ffi::CStr) -> bool {
+    let id = unsafe { sys::procmgr_ability_lookup(name.as_ptr()) };
+    if id < 0 {
+        return false;
+    }
+    let mut able = sys::client_able { ability: id as u32, flags: 0, range_lo: 0, range_hi: 0 };
+    let r = unsafe { sys::ConnectClientInfoAble(scoid, core::ptr::null_mut(), 0, &mut able, 1) };
+    // The kernel sets `flags` to 1 if the client has the ability.
+    r == 0 && able.flags == 1
 }
 
 enum Reply {

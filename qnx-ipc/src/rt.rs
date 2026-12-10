@@ -52,6 +52,24 @@ pub fn lock_memory() -> Result<()> {
     Ok(())
 }
 
+/// Keep the calling thread on one CPU (`ThreadCtl(_NTO_TCTL_RUNMASK)`).
+/// Useful for making scheduling effects visible on a multicore machine.
+pub fn pin_to_cpu(cpu: u32) -> Result<()> {
+    let mask = 1usize << cpu;
+    if unsafe { sys::ThreadCtl(sys::_NTO_TCTL_RUNMASK, mask as *mut core::ffi::c_void) } == -1 {
+        return Err(Errno::last());
+    }
+    Ok(())
+}
+
+/// Burn CPU for `d` without yielding: stands in for real work in demos.
+pub fn spin_for(d: Duration) {
+    let end = now_ns() + d.as_nanos() as u64;
+    while now_ns() < end {
+        core::hint::spin_loop();
+    }
+}
+
 /// Nanoseconds on CLOCK_MONOTONIC.
 pub fn now_ns() -> u64 {
     let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };

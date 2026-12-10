@@ -35,6 +35,7 @@ impl Errno {
 
     /// Turn a `*_r` kernel call's return value (negative errno on failure)
     /// into a Result.
+    #[cfg_attr(not(target_os = "qnx"), allow(dead_code))]
     pub(crate) fn check_r<T: Into<i64> + Copy>(ret: T) -> Result<T> {
         let v: i64 = ret.into();
         if v < 0 {

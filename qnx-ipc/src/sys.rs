@@ -14,6 +14,7 @@
 
 #![allow(non_camel_case_types, non_snake_case, dead_code)]
 
+#[allow(unused_imports)]
 use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 
 pub type rcvid_t = i64;
@@ -228,6 +229,7 @@ pub const NAME_FLAG_ATTACH_GLOBAL: c_uint = 0x0002;
 
 // ThreadCtl
 pub const _NTO_TCTL_IO: c_int = 14;
+pub const _NTO_TCTL_RUNMASK: c_int = 4;
 
 #[cfg(target_os = "qnx")]
 extern "C" {
@@ -307,6 +309,41 @@ pub struct io_stat {
 
 pub const _STAT_FORM_UNSET: u32 = 0;
 pub const _STAT_FORM_T64_2008: u32 = 3;
+
+/// `struct _io_dup`.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct io_dup {
+    pub type_: u16,
+    pub combine_len: u16,
+    pub info: msg_info_hdr,
+    pub handle: u64,
+}
+
+pub const _NTO_DUPFD_VERIFY: c_int = 5;
+
+/// `struct _client_able`: one ability to test in `ConnectClientInfoExtraArgs`.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy)]
+pub struct client_able {
+    pub ability: u32,
+    pub flags: u32,
+    pub range_lo: u64,
+    pub range_hi: u64,
+}
+
+#[cfg(target_os = "qnx")]
+extern "C" {
+    pub fn ConnectClientInfoAble(
+        scoid: c_int,
+        info_pp: *mut *mut c_void,
+        flags: c_int,
+        abilities: *mut client_able,
+        nable: c_int,
+    ) -> c_int;
+    pub fn procmgr_ability_lookup(name: *const c_char) -> c_int;
+    pub fn ConnectDupFd_r(op: c_int, dstpid: *mut u64, handle: *mut u64, srvpid: *mut i32, info: *mut msg_info_hdr) -> c_int;
+}
 
 /// `struct _msg_info_hdr`.
 #[repr(C)]
