@@ -109,6 +109,7 @@ pub fn load(cwd: &Path) -> Result<Config> {
         .dir
         .clone()
         .map(expand)
+        .map(|p| if p.is_relative() { root.join(p) } else { p })
         .unwrap_or_else(|| root.join("target").join("qnx-image"));
     let ssh_port = file.image.ssh_port.unwrap_or(2222);
 

@@ -1,0 +1,17 @@
+# cargo-qnx settings for this repository. Everything is optional; these are
+# the defaults written out so you can see what to change.
+
+# Where QNX SDP 8.0 is installed (also found via $QNX_SDP, $QNX_HOST or ~/qnx800).
+# sdp = "~/qnx800"
+arch = "x86_64"
+
+[target]
+host = "localhost"
+port = 2222
+user = "root"
+dir = "/tmp/cargo-qnx"
+
+[image]
+# `cargo qnx image` builds here; `cargo qnx qemu start` boots it.
+dir = "target/qnx-image"
+ssh_port = 2222

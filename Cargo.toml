@@ -1,6 +1,6 @@
 [workspace]
 members = ["qnx-ipc", "demos"]
-exclude = ["cargo-qnx"]
+exclude = ["cargo-qnx", "docs/codelab/thermo"]
 resolver = "2"
 
 [workspace.package]

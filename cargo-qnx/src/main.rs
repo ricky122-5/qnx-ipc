@@ -484,8 +484,12 @@ fn qemu(cfg: &Config, cmd: QemuCmd) -> Result<()> {
                 "Booting",
                 &format!("QNX 8.0 under QEMU ({}), ssh on localhost:{}", if kvm { "KVM" } else { "TCG, no KVM" }, cfg.port),
             );
+            // QEMU warns about every CPU feature TCG can't emulate; keep that
+            // in a log unless it fails.
+            let log = out.join("qemu.log");
+            c.stderr(std::fs::File::create(&log)?);
             if !c.status().context("running qemu-system-x86_64 (is QEMU installed?)")?.success() {
-                bail!("QEMU failed to start");
+                bail!("QEMU failed to start:\n{}", std::fs::read_to_string(&log).unwrap_or_default());
             }
             t.forget_host_key();
             let start = Instant::now();

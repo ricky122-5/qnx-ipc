@@ -1,0 +1,7 @@
+arch = "x86_64"
+
+[target]
+host = "localhost"
+port = 2222
+user = "root"
+dir = "/tmp/cargo-qnx"
