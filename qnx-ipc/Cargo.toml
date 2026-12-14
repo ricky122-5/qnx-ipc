@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../README.md"
+documentation = "https://github.com/ricky122-5/qnx-ipc/blob/main/docs/codelab.md"
 keywords = ["qnx", "ipc", "rtos", "resource-manager", "message-passing"]
 categories = ["os", "embedded", "api-bindings"]
 

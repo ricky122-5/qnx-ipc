@@ -5,6 +5,7 @@ edition = "2021"
 description = "Build, deploy, run and test Rust code on QNX 8.0 targets (QEMU or hardware) with one command"
 license = "Apache-2.0"
 repository = "https://github.com/ricky122-5/qnx-ipc"
+readme = "README.md"
 keywords = ["qnx", "cargo", "cross-compile", "embedded", "rtos"]
 categories = ["development-tools::cargo-plugins", "embedded"]
 
