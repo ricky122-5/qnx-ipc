@@ -11,3 +11,8 @@ categories = ["os", "embedded", "api-bindings"]
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
 libc = "0.2"
+
+# QNX 8.0 targets use target_os = "qnx"; older host toolchains don't know
+# that value yet and warn on every cfg.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("qnx"))'] }
