@@ -13,7 +13,11 @@ cargo-qnx/   the cargo subcommand
 docs/        codelab: your first QNX resource manager in Rust
 ```
 
-## Why
+## Why it matters
+
+Automotive and medical teams are moving safety-critical code to Rust to get rid of memory bugs, and a lot of that code runs on QNX. The compiler side is done: SDP 8.0 ships Ferrocene, a Rust toolchain qualified for ISO 26262 and IEC 62304. The libraries aren't there yet. The fix for 64-bit receive IDs in Rust's `libc` ([rust-lang/libc#5571](https://github.com/rust-lang/libc/pull/5571)) is still an open PR, so the obvious way to write a QNX server in Rust today can reply to the wrong client. qnx-ipc and `cargo qnx` are meant to close that gap, so QNX drivers and servers can be written in safe Rust instead of wrapping C.
+
+## What it covers
 
 QNX's own model is processes talking through synchronous messages, and drivers that are ordinary processes serving a path like `/dev/sensor`. Rust can target QNX 8.0 today, but there is no safe crate for that model, so Rust code on QNX ends up calling the C APIs through `unsafe` or skipping them for POSIX. qnx-ipc covers it:
 
