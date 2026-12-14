@@ -606,7 +606,7 @@ fn new_project(cwd: &Path, name: &str) -> Result<()> {
         "Cargo.toml",
         format!(
             "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n\
-             qnx-ipc = {{ git = \"https://github.com/ricky122-5/qnx-ipc\" }}\n"
+             qnx-ipc = \"0.1\"\n"
         ),
     )?;
     write(

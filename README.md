@@ -4,6 +4,7 @@ Safe Rust for QNX 8.0 message passing and resource managers, plus `cargo qnx`, a
 
 - **QNX version:** QNX 8.0 (SDP 8.0)
 - **Target:** QEMU x86_64 image made with `mkqnximage` (also builds for aarch64; not yet run on hardware)
+- **Crates:** [qnx-ipc](https://crates.io/crates/qnx-ipc) and [cargo-qnx](https://crates.io/crates/cargo-qnx) on crates.io
 - **Toolchain:** the Rust toolchain that ships with SDP 8.0 (Ferrocene rustc 1.97 with a prebuilt std for `x86_64-pc-qnx` and `aarch64-unknown-qnx`), linking with `qcc`
 
 ```text
@@ -75,7 +76,7 @@ You need Linux x86_64, [QNX SDP 8.0](https://www.qnx.com/products/everywhere/) w
 
 ```sh
 # 1. install cargo-qnx (host tool, any Rust toolchain)
-cargo install --path cargo-qnx
+cargo install cargo-qnx
 
 # 2. check the setup; it finds the SDP in ~/qnx800, $QNX_SDP or Qnx.toml
 cargo qnx doctor
@@ -126,6 +127,11 @@ To use a board instead of QEMU, set `[target] host`, `port` and `user` in `Qnx.t
 It uses the SDP's own cargo when the SDP has a Rust std for the target, and falls back to rustup nightly with `-Zbuild-std`.
 
 ## Using the library
+
+```toml
+[dependencies]
+qnx-ipc = "0.1"
+```
 
 ```rust
 use qnx_ipc::{Handler, Open, ResourceManager, Result};

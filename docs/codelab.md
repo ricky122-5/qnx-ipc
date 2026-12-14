@@ -24,8 +24,8 @@ You'll use two pieces from this repository:
 3. Install cargo-qnx:
 
    ```sh
-   git clone https://github.com/ricky122-5/qnx-ipc
-   cargo install --path qnx-ipc/cargo-qnx
+   cargo install cargo-qnx
+   git clone https://github.com/ricky122-5/qnx-ipc   # for the demos, and a place to keep the QEMU image
    ```
 
 4. Build a QNX 8.0 image and boot it. `cargo qnx image` runs `mkqnximage` with your ssh key, and `cargo qnx qemu start` boots it with user-mode networking, so you don't need root or a network bridge. ssh to the target is forwarded to `localhost:2222`.
@@ -94,7 +94,7 @@ Replace the generated device with a thermometer. Add `bytemuck` to `Cargo.toml`,
 
 ```toml
 [dependencies]
-qnx-ipc = { git = "https://github.com/ricky122-5/qnx-ipc" }
+qnx-ipc = "0.1"
 bytemuck = { version = "1", features = ["derive"] }
 ```
 
